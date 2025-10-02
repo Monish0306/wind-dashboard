@@ -8,7 +8,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_squared_error
 
-st.set_page_config(layout="wide", page_title="Wind Energy Dashboard 🌬️")
+st.set_page_config(layout="wide", page_title="Wind Energy Dashboard 🌬")
 
 # ----------------------------
 # Turbine Power Curves
@@ -110,6 +110,24 @@ if city:
         # Turbine selection
         turbine_selected = st.selectbox("Select Turbine:", list(TURBINES.keys()))
 
+        # ----------------------------
+        # NEW: Turbine Power Curve Chart
+        # ----------------------------
+        st.subheader(f"Turbine Power Curve – {turbine_selected}")
+        t = TURBINES[turbine_selected]
+        ws = np.linspace(0, t["cut_out"]+2, 200)
+        power = np.where(
+            (ws < t["cut_in"]) | (ws > t["cut_out"]),
+            0,
+            np.where(ws <= t["rated_wind"],
+                     t["rated_power"] * (ws/t["rated_wind"])**3,
+                     t["rated_power"])
+        )
+        curve_df = pd.DataFrame({"Wind Speed (m/s)": ws, "Power Output (kW)": power})
+        fig_curve = px.line(curve_df, x="Wind Speed (m/s)", y="Power Output (kW)",
+                            title="Turbine Power Curve", markers=True)
+        st.plotly_chart(fig_curve, use_container_width=True)
+
         # Step 2: Fetch 2020-2024 data
         st.header("📊 Historical Wind Data: 2020–2024")
         df_full = fetch_wind_data(lat, lon, 2020, 2024)
@@ -179,7 +197,7 @@ if city:
         st.header("🔮 Wind Prediction: 2025 (Next Year Forecast)")
         df_2025 = fetch_wind_data(lat, lon, 2025, 2025)
         if df_2025.empty:
-            st.warning("⚠️ 2025 forecast data not available. Using simple model based on 2020–2024")
+            st.warning("⚠ 2025 forecast data not available. Using simple model based on 2020–2024")
             df_2025 = df_full.copy()
 
         df_2025 = estimate_energy_power_curve(df_2025, turbine_selected)
